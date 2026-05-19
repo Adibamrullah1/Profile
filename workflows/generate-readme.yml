@@ -1,0 +1,44 @@
+name: Auto Generate README
+
+on:
+  push:
+    branches: [main, master]
+    paths-ignore:
+      - 'README.md'  # Hindari infinite loop
+  workflow_dispatch:   # Bisa dijalankan manual dari tab Actions
+
+permissions:
+  contents: write
+
+jobs:
+  generate-readme:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install @google/generative-ai
+
+      - name: Generate README dengan Gemini
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_FULL_NAME: ${{ github.repository }}
+          REPO_OWNER: ${{ github.repository_owner }}
+        run: node scripts/generate-readme.js
+
+      - name: Commit README
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add README.md
+          git diff --staged --quiet || git commit -m "docs: auto-generate README [skip ci]"
+          git push
